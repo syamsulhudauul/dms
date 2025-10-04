@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Redis for session management
+  redis:
+    image: redis:7-alpine
+    container_name: mcp-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+    networks:
+      - mcp-network
+
+  # MCP Server
+  mcp-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: mcp-server
+    restart: unless-stopped
+    ports:
+      - "8080:8080"  # HTTP server
+      - "8081:8081"  # MCP protocol server
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - TARGET_SERVICE_URL=http://target-service:8080/api/v1
+      - LOG_LEVEL=info
+    depends_on:
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./config.docker.json:/app/config.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+    networks:
+      - mcp-network
+      - target-network  # Connect to target service network
+
+networks:
+  mcp-network:
+    driver: bridge
+  target-network:
+    external: true  # Assumes target service runs in external network
+
+volumes:
+  redis_data:
+    driver: local

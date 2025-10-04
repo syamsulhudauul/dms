@@ -1,0 +1,851 @@
+{
+  "session_management": {
+    "auth_service_url": "http://target-service:8080/api/v1/auth",
+    "session_endpoint": "/login",
+    "refresh_endpoint": "/refresh",
+    "validate_endpoint": "/profile",
+    "logout_endpoint": "/logout"
+  },
+  "mcp_server_session_config": {
+    "settings": {
+      "session_cache_type": "memory",
+      "session_cache_ttl": 3600,
+      "refresh_before_expiry_seconds": 300,
+      "cleanup_interval_seconds": 60,
+      "max_sessions_per_apikey": 5
+    }
+  },
+  "tools": {
+    "health_check": {
+      "config": {
+        "name": "health_check",
+        "description": "Check if the API is running",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/health",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "user_register": {
+      "config": {
+        "name": "user_register",
+        "description": "Register a new user account",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/auth/register",
+        "auth_required": false,
+        "timeout": 30
+      },
+      "params_schema": {
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "required": true
+        },
+        "password": {
+          "type": "string",
+          "description": "User password",
+          "required": true
+        },
+        "first_name": {
+          "type": "string",
+          "description": "User first name",
+          "required": true
+        },
+        "last_name": {
+          "type": "string",
+          "description": "User last name",
+          "required": true
+        }
+      }
+    },
+    "user_login": {
+      "config": {
+        "name": "user_login",
+        "description": "Login with user credentials",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/auth/login",
+        "auth_required": false,
+        "timeout": 30
+      },
+      "params_schema": {
+        "email": {
+          "type": "string",
+          "description": "User email address",
+          "required": true
+        },
+        "password": {
+          "type": "string",
+          "description": "User password",
+          "required": true
+        }
+      }
+    },
+    "user_profile": {
+      "config": {
+        "name": "user_profile",
+        "description": "Get user profile information",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/auth/profile",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "list_categories": {
+      "config": {
+        "name": "list_categories",
+        "description": "Get all product categories",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/categories",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "get_category": {
+      "config": {
+        "name": "get_category",
+        "description": "Get a specific category by ID",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/categories/{id}",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Category ID",
+          "required": true
+        }
+      }
+    },
+    "get_category_by_slug": {
+      "config": {
+        "name": "get_category_by_slug",
+        "description": "Get a specific category by slug",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/categories/slug/{slug}",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {
+        "slug": {
+          "type": "string",
+          "description": "Category slug",
+          "required": true
+        }
+      }
+    },
+    "list_products": {
+      "config": {
+        "name": "list_products",
+        "description": "Get all products with optional filtering",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/products",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {
+        "category": {
+          "type": "string",
+          "description": "Filter by category ID",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Number of products to return",
+          "required": false
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Number of products to skip",
+          "required": false
+        }
+      }
+    },
+    "get_product": {
+      "config": {
+        "name": "get_product",
+        "description": "Get a specific product by ID",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/products/{id}",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Product ID",
+          "required": true
+        }
+      }
+    },
+    "get_product_stock": {
+      "config": {
+        "name": "get_product_stock",
+        "description": "Check product stock availability",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/products/{id}/stock",
+        "auth_required": false,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Product ID",
+          "required": true
+        }
+      }
+    },
+    "get_cart": {
+      "config": {
+        "name": "get_cart",
+        "description": "Get user's shopping cart",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/cart",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "add_to_cart": {
+      "config": {
+        "name": "add_to_cart",
+        "description": "Add item to shopping cart",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/cart/items",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "product_id": {
+          "type": "string",
+          "description": "Product ID to add",
+          "required": true
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "Quantity to add",
+          "required": true
+        }
+      }
+    },
+    "update_cart_item": {
+      "config": {
+        "name": "update_cart_item",
+        "description": "Update quantity of item in cart",
+        "method": "PUT",
+        "url": "http://target-service:8080/api/v1/cart/items/{item_id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "item_id": {
+          "type": "string",
+          "description": "Cart item ID",
+          "required": true
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "New quantity",
+          "required": true
+        }
+      }
+    },
+    "remove_from_cart": {
+      "config": {
+        "name": "remove_from_cart",
+        "description": "Remove item from shopping cart",
+        "method": "DELETE",
+        "url": "http://target-service:8080/api/v1/cart/items/{item_id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "item_id": {
+          "type": "string",
+          "description": "Cart item ID to remove",
+          "required": true
+        }
+      }
+    },
+    "clear_cart": {
+      "config": {
+        "name": "clear_cart",
+        "description": "Clear all items from shopping cart",
+        "method": "DELETE",
+        "url": "http://target-service:8080/api/v1/cart",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "list_orders": {
+      "config": {
+        "name": "list_orders",
+        "description": "Get user's order history",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/orders",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {}
+    },
+    "get_order": {
+      "config": {
+        "name": "get_order",
+        "description": "Get specific order details",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/orders/{id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Order ID",
+          "required": true
+        }
+      }
+    },
+    "create_order": {
+      "config": {
+        "name": "create_order",
+        "description": "Create a new order from cart",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/orders",
+        "auth_required": true,
+        "timeout": 30
+      },
+      "params_schema": {
+        "shipping_address": {
+          "type": "object",
+          "description": "Shipping address details",
+          "required": true
+        },
+        "payment_method": {
+          "type": "string",
+          "description": "Payment method",
+          "required": true
+        }
+      }
+    },
+    "process_payment": {
+      "config": {
+        "name": "process_payment",
+        "description": "Process payment for an order",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/payments",
+        "auth_required": true,
+        "timeout": 30
+      },
+      "params_schema": {
+        "order_id": {
+          "type": "string",
+          "description": "Order ID to pay for",
+          "required": true
+        },
+        "payment_method": {
+          "type": "string",
+          "description": "Payment method",
+          "required": true
+        },
+        "amount": {
+          "type": "number",
+          "description": "Payment amount",
+          "required": true
+        }
+      }
+    },
+    "get_payment": {
+      "config": {
+        "name": "get_payment",
+        "description": "Get payment details",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/payments/{id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Payment ID",
+          "required": true
+        }
+      }
+    },
+    "get_order_payments": {
+      "config": {
+        "name": "get_order_payments",
+        "description": "Get all payments for an order",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/payments/order/{order_id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "order_id": {
+          "type": "string",
+          "description": "Order ID",
+          "required": true
+        }
+      }
+    },
+    "refund_payment": {
+      "config": {
+        "name": "refund_payment",
+        "description": "Process a payment refund",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/payments/{id}/refund",
+        "auth_required": true,
+        "timeout": 30
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Payment ID to refund",
+          "required": true
+        },
+        "amount": {
+          "type": "number",
+          "description": "Refund amount",
+          "required": false
+        },
+        "reason": {
+          "type": "string",
+          "description": "Refund reason",
+          "required": false
+        }
+      }
+    },
+    "create_category": {
+      "config": {
+        "name": "create_category",
+        "description": "Create a new product category (Admin only)",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/categories",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "name": {
+          "type": "string",
+          "description": "Category name",
+          "required": true
+        },
+        "description": {
+          "type": "string",
+          "description": "Category description",
+          "required": false
+        },
+        "slug": {
+          "type": "string",
+          "description": "Category slug",
+          "required": false
+        }
+      }
+    },
+    "update_category": {
+      "config": {
+        "name": "update_category",
+        "description": "Update an existing category (Admin only)",
+        "method": "PUT",
+        "url": "http://target-service:8080/api/v1/categories/{id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Category ID",
+          "required": true
+        },
+        "name": {
+          "type": "string",
+          "description": "Category name",
+          "required": false
+        },
+        "description": {
+          "type": "string",
+          "description": "Category description",
+          "required": false
+        },
+        "slug": {
+          "type": "string",
+          "description": "Category slug",
+          "required": false
+        }
+      }
+    },
+    "delete_category": {
+      "config": {
+        "name": "delete_category",
+        "description": "Delete a category (Admin only)",
+        "method": "DELETE",
+        "url": "http://target-service:8080/api/v1/categories/{id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Category ID",
+          "required": true
+        }
+      }
+    },
+    "create_product": {
+      "config": {
+        "name": "create_product",
+        "description": "Create a new product (Admin only)",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/products",
+        "auth_required": true,
+        "timeout": 30
+      },
+      "params_schema": {
+        "name": {
+          "type": "string",
+          "description": "Product name",
+          "required": true
+        },
+        "description": {
+          "type": "string",
+          "description": "Product description",
+          "required": true
+        },
+        "price": {
+          "type": "number",
+          "description": "Product price",
+          "required": true
+        },
+        "category_id": {
+          "type": "string",
+          "description": "Category ID",
+          "required": true
+        },
+        "stock_quantity": {
+          "type": "integer",
+          "description": "Initial stock quantity",
+          "required": true
+        }
+      }
+    },
+    "update_product": {
+      "config": {
+        "name": "update_product",
+        "description": "Update an existing product (Admin only)",
+        "method": "PUT",
+        "url": "http://target-service:8080/api/v1/products/{id}",
+        "auth_required": true,
+        "timeout": 30
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Product ID",
+          "required": true
+        },
+        "name": {
+          "type": "string",
+          "description": "Product name",
+          "required": false
+        },
+        "description": {
+          "type": "string",
+          "description": "Product description",
+          "required": false
+        },
+        "price": {
+          "type": "number",
+          "description": "Product price",
+          "required": false
+        },
+        "category_id": {
+          "type": "string",
+          "description": "Category ID",
+          "required": false
+        }
+      }
+    },
+    "delete_product": {
+      "config": {
+        "name": "delete_product",
+        "description": "Delete a product (Admin only)",
+        "method": "DELETE",
+        "url": "http://target-service:8080/api/v1/products/{id}",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Product ID",
+          "required": true
+        }
+      }
+    },
+    "update_product_stock": {
+      "config": {
+        "name": "update_product_stock",
+        "description": "Update product stock quantity (Admin only)",
+        "method": "PUT",
+        "url": "http://target-service:8080/api/v1/products/{id}/stock",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Product ID",
+          "required": true
+        },
+        "quantity": {
+          "type": "integer",
+          "description": "New stock quantity",
+          "required": true
+        }
+      }
+    },
+    "admin_list_orders": {
+      "config": {
+        "name": "admin_list_orders",
+        "description": "Get all orders (Admin only)",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/orders/admin/all",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "status": {
+          "type": "string",
+          "description": "Filter by order status",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Number of orders to return",
+          "required": false
+        },
+        "offset": {
+          "type": "integer",
+          "description": "Number of orders to skip",
+          "required": false
+        }
+      }
+    },
+    "update_order_status": {
+      "config": {
+        "name": "update_order_status",
+        "description": "Update order status (Admin only)",
+        "method": "PUT",
+        "url": "http://target-service:8080/api/v1/orders/{id}/status",
+        "auth_required": true,
+        "timeout": 10
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Order ID",
+          "required": true
+        },
+        "status": {
+          "type": "string",
+          "description": "New order status",
+          "required": true
+        }
+      }
+    },
+    "get_sales_analytics": {
+      "config": {
+        "name": "get_sales_analytics",
+        "description": "Get sales reports and analytics (Admin only)",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/admin/analytics/sales",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 30
+      },
+      "params_schema": {
+        "start_date": {
+          "type": "string",
+          "description": "Start date for the report (YYYY-MM-DD)",
+          "required": false
+        },
+        "end_date": {
+          "type": "string",
+          "description": "End date for the report (YYYY-MM-DD)",
+          "required": false
+        },
+        "period": {
+          "type": "string",
+          "description": "Report period (daily, weekly, monthly, yearly)",
+          "required": false
+        }
+      }
+    },
+    "get_product_analytics": {
+      "config": {
+        "name": "get_product_analytics",
+        "description": "Get product performance analytics (Admin only)",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/admin/analytics/products",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 30
+      },
+      "params_schema": {
+        "start_date": {
+          "type": "string",
+          "description": "Start date for the report (YYYY-MM-DD)",
+          "required": false
+        },
+        "end_date": {
+          "type": "string",
+          "description": "End date for the report (YYYY-MM-DD)",
+          "required": false
+        },
+        "category_id": {
+          "type": "string",
+          "description": "Filter by category ID",
+          "required": false
+        },
+        "sort_by": {
+          "type": "string",
+          "description": "Sort products by metric (sales_count, revenue, views)",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Number of top products to return",
+          "required": false
+        }
+      }
+    },
+    "get_low_stock_products": {
+      "config": {
+        "name": "get_low_stock_products",
+        "description": "Get products with low stock levels (Admin only)",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/admin/inventory/low-stock",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 15
+      },
+      "params_schema": {
+        "threshold": {
+          "type": "integer",
+          "description": "Stock threshold for low stock alert",
+          "required": false
+        },
+        "category_id": {
+          "type": "string",
+          "description": "Filter by category ID",
+          "required": false
+        }
+      }
+    },
+    "bulk_update_stock": {
+      "config": {
+        "name": "bulk_update_stock",
+        "description": "Update stock levels for multiple products (Admin only)",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/admin/inventory/bulk-update",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 30
+      },
+      "params_schema": {
+        "updates": {
+          "type": "array",
+          "description": "Array of stock updates with product_id and stock fields",
+          "required": true
+        }
+      }
+    },
+    "get_order_tracking": {
+      "config": {
+        "name": "get_order_tracking",
+        "description": "Get tracking information for an order",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/orders/{id}/tracking",
+        "auth_required": true,
+        "timeout": 15
+      },
+      "params_schema": {
+        "id": {
+          "type": "string",
+          "description": "Order ID",
+          "required": true
+        }
+      }
+    },
+    "create_support_ticket": {
+      "config": {
+        "name": "create_support_ticket",
+        "description": "Create a new customer support ticket",
+        "method": "POST",
+        "url": "http://target-service:8080/api/v1/support/tickets",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 30
+      },
+      "params_schema": {
+        "subject": {
+          "type": "string",
+          "description": "Ticket subject",
+          "required": true
+        },
+        "description": {
+          "type": "string",
+          "description": "Ticket description",
+          "required": true
+        },
+        "priority": {
+          "type": "string",
+          "description": "Ticket priority (low, medium, high, urgent)",
+          "required": true
+        },
+        "category": {
+          "type": "string",
+          "description": "Ticket category (order_issue, product_question, payment_problem, technical_support, other)",
+          "required": false
+        },
+        "order_id": {
+          "type": "string",
+          "description": "Related order ID (optional)",
+          "required": false
+        }
+      }
+    },
+    "get_support_tickets": {
+      "config": {
+        "name": "get_support_tickets",
+        "description": "Get all support tickets for the current user",
+        "method": "GET",
+        "url": "http://target-service:8080/api/v1/support/tickets",
+        "auth_required": true,
+        "auth_type": "bearer",
+        "timeout": 15
+      },
+      "params_schema": {
+        "page": {
+          "type": "integer",
+          "description": "Page number",
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Number of items per page",
+          "required": false
+        },
+        "status": {
+          "type": "string",
+          "description": "Filter by ticket status (open, in_progress, resolved, closed)",
+          "required": false
+        }
+      }
+    }
+  }
+}

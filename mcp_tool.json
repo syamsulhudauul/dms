@@ -1,0 +1,782 @@
+{
+  "session_management": {
+    "description": "Session management system for MCP server",
+    "architecture": {
+      "flow": "User API_KEY -> MCP Server -> Session Token -> Target Microservices",
+      "storage": "In-memory map or Redis for session cache",
+      "refresh": "Background goroutine refreshes tokens before expiry"
+    },
+    "required_apis": [
+      {
+        "purpose": "Authentication - Get session token",
+        "endpoint": "/auth/session",
+        "method": "POST"
+      },
+      {
+        "purpose": "Token refresh",
+        "endpoint": "/auth/refresh",
+        "method": "POST"
+      },
+      {
+        "purpose": "Session validation",
+        "endpoint": "/auth/validate",
+        "method": "GET"
+      },
+      {
+        "purpose": "Logout/invalidate session",
+        "endpoint": "/auth/logout",
+        "method": "POST"
+      }
+    ]
+  },
+  "auth_tool_configs": [
+    {
+      "filename": "auth_create_session.json",
+      "config": {
+        "name": "create_user_session",
+        "description": "Internal tool: Create a new session token for a user using their API key. This is automatically called by the MCP server when a new user connects.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/auth/session",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "auth_required": false,
+        "timeout": 15,
+        "body_schema": {
+          "api_key": {
+            "type": "string",
+            "description": "User's API key",
+            "required": true
+          },
+          "client_id": {
+            "type": "string",
+            "description": "Client identifier (MCP server)",
+            "required": true
+          }
+        },
+        "response_schema": {
+          "session_token": "string",
+          "expires_in": "integer (seconds)",
+          "refresh_token": "string",
+          "user_id": "string",
+          "permissions": "array"
+        }
+      }
+    },
+    {
+      "filename": "auth_refresh_session.json",
+      "config": {
+        "name": "refresh_user_session",
+        "description": "Internal tool: Refresh an expired or expiring session token using the refresh token. Automatically called before token expiry.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/auth/refresh",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "auth_required": false,
+        "timeout": 15,
+        "body_schema": {
+          "refresh_token": {
+            "type": "string",
+            "description": "Refresh token from initial auth",
+            "required": true
+          }
+        },
+        "response_schema": {
+          "session_token": "string",
+          "expires_in": "integer",
+          "refresh_token": "string"
+        }
+      }
+    },
+    {
+      "filename": "auth_validate_session.json",
+      "config": {
+        "name": "validate_session",
+        "description": "Internal tool: Validate if a session token is still valid and get user context.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/auth/validate",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "auth_required": true,
+        "timeout": 10,
+        "response_schema": {
+          "valid": "boolean",
+          "user_id": "string",
+          "expires_at": "string (ISO 8601)",
+          "permissions": "array"
+        }
+      }
+    },
+    {
+      "filename": "auth_logout.json",
+      "config": {
+        "name": "logout_session",
+        "description": "Internal tool: Invalidate a session token and cleanup resources.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/auth/logout",
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "auth_required": true,
+        "timeout": 10
+      }
+    }
+  ],
+  "mcp_server_session_config": {
+    "description": "Configuration for session management in MCP server",
+    "settings": {
+      "session_cache_type": "memory",
+      "session_cache_ttl": 3600,
+      "refresh_before_expiry_seconds": 300,
+      "cleanup_interval_seconds": 60,
+      "max_sessions_per_apikey": 5
+    },
+    "env_variables": {
+      "SESSION_CACHE_TYPE": "memory or redis",
+      "REDIS_URL": "redis://localhost:6379",
+      "SESSION_REFRESH_BUFFER": "300 (seconds before expiry to refresh)",
+      "AUTH_SERVICE_URL": "https://api.yourstore.com/v1/auth"
+    }
+  },
+  "go_session_structs": {
+    "UserSession": "type UserSession struct {\n    APIKey       string    `json:\"api_key\"`\n    SessionToken string    `json:\"session_token\"`\n    RefreshToken string    `json:\"refresh_token\"`\n    UserID       string    `json:\"user_id\"`\n    ExpiresAt    time.Time `json:\"expires_at\"`\n    Permissions  []string  `json:\"permissions\"`\n    CreatedAt    time.Time `json:\"created_at\"`\n    LastUsed     time.Time `json:\"last_used\"`\n}",
+    "SessionManager": "type SessionManager struct {\n    sessions sync.Map // map[apiKey]*UserSession\n    authClient *AuthClient\n    refreshTicker *time.Ticker\n    ctx context.Context\n    cancel context.CancelFunc\n}",
+    "AuthClient": "type AuthClient struct {\n    baseURL string\n    httpClient *http.Client\n    clientID string\n}"
+  },
+  "examples": [
+    {
+      "filename": "product_search.json",
+      "config": {
+        "name": "search_products",
+        "description": "Search for products in the catalog by keyword, category, or filters. Returns a list of matching products with details like name, price, stock status, and images.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/products/search",
+        "headers": {
+          "X-API-Version": "1.0"
+        },
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 30,
+        "params_schema": {
+          "query": {
+            "type": "string",
+            "description": "Search keyword or product name",
+            "required": true
+          },
+          "category": {
+            "type": "string",
+            "description": "Filter by category (e.g., electronics, clothing, books)",
+            "required": false
+          },
+          "min_price": {
+            "type": "number",
+            "description": "Minimum price filter",
+            "required": false
+          },
+          "max_price": {
+            "type": "number",
+            "description": "Maximum price filter",
+            "required": false
+          },
+          "in_stock": {
+            "type": "boolean",
+            "description": "Only show products in stock",
+            "required": false
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of results to return (default: 20)",
+            "required": false
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number for pagination (default: 1)",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "product_details.json",
+      "config": {
+        "name": "get_product_details",
+        "description": "Get detailed information about a specific product including full description, specifications, pricing, stock availability, reviews, and related products.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/products/{product_id}",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 30,
+        "params_schema": {
+          "product_id": {
+            "type": "string",
+            "description": "Unique product identifier",
+            "required": true
+          },
+          "include_reviews": {
+            "type": "boolean",
+            "description": "Include customer reviews in response",
+            "required": false
+          },
+          "include_related": {
+            "type": "boolean",
+            "description": "Include related/similar products",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "check_inventory.json",
+      "config": {
+        "name": "check_inventory",
+        "description": "Check real-time inventory status for one or more products. Returns stock levels, availability, and estimated restock dates if out of stock.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/inventory/check",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 15,
+        "body_schema": {
+          "product_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Array of product IDs to check inventory for",
+            "required": true
+          },
+          "location": {
+            "type": "string",
+            "description": "Warehouse or store location code (optional)",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "create_cart.json",
+      "config": {
+        "name": "create_cart",
+        "description": "Create a new shopping cart for a customer session. Returns a cart ID that can be used for subsequent operations.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/carts",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "body_schema": {
+          "session_id": {
+            "type": "string",
+            "description": "Session identifier for tracking",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "add_to_cart.json",
+      "config": {
+        "name": "add_to_cart",
+        "description": "Add a product to the customer's shopping cart. Specify product ID, quantity, and any variant options (size, color, etc.).",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/carts/{cart_id}/items",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "params_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart identifier",
+            "required": true
+          }
+        },
+        "body_schema": {
+          "product_id": {
+            "type": "string",
+            "description": "Product to add to cart",
+            "required": true
+          },
+          "quantity": {
+            "type": "integer",
+            "description": "Quantity to add",
+            "required": true
+          },
+          "variant_id": {
+            "type": "string",
+            "description": "Product variant (size, color, etc.)",
+            "required": false
+          },
+          "custom_options": {
+            "type": "object",
+            "description": "Additional customization options",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "get_cart.json",
+      "config": {
+        "name": "get_cart",
+        "description": "Retrieve the current shopping cart contents including all items, quantities, prices, discounts applied, and total amount.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/carts/{cart_id}",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "params_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart identifier",
+            "required": true
+          }
+        }
+      }
+    },
+    {
+      "filename": "update_cart_item.json",
+      "config": {
+        "name": "update_cart_item",
+        "description": "Update the quantity of an item in the cart or remove it completely by setting quantity to 0.",
+        "method": "PUT",
+        "url": "https://api.yourstore.com/v1/carts/{cart_id}/items/{item_id}",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "params_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart identifier",
+            "required": true
+          },
+          "item_id": {
+            "type": "string",
+            "description": "Cart item identifier",
+            "required": true
+          }
+        },
+        "body_schema": {
+          "quantity": {
+            "type": "integer",
+            "description": "New quantity (set to 0 to remove)",
+            "required": true
+          }
+        }
+      }
+    },
+    {
+      "filename": "apply_coupon.json",
+      "config": {
+        "name": "apply_coupon",
+        "description": "Apply a discount coupon or promo code to the shopping cart. Returns updated cart with discount applied.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/carts/{cart_id}/coupons",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "params_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart identifier",
+            "required": true
+          }
+        },
+        "body_schema": {
+          "coupon_code": {
+            "type": "string",
+            "description": "Coupon or promo code to apply",
+            "required": true
+          }
+        }
+      }
+    },
+    {
+      "filename": "create_order.json",
+      "config": {
+        "name": "create_order",
+        "description": "Create a new order from a shopping cart. Requires shipping address, payment method, and billing information.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/orders",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 30,
+        "body_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart to convert to order",
+            "required": true
+          },
+          "shipping_address": {
+            "type": "object",
+            "description": "Shipping address details (street, city, state, zip, country)",
+            "required": true
+          },
+          "billing_address": {
+            "type": "object",
+            "description": "Billing address (can be same as shipping)",
+            "required": true
+          },
+          "payment_method": {
+            "type": "string",
+            "description": "Payment method identifier",
+            "required": true
+          },
+          "shipping_method": {
+            "type": "string",
+            "description": "Shipping method (standard, express, overnight)",
+            "required": true
+          },
+          "customer_notes": {
+            "type": "string",
+            "description": "Optional notes from customer",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "get_order_status.json",
+      "config": {
+        "name": "get_order_status",
+        "description": "Get the current status of an order including processing state, tracking information, and estimated delivery date.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/orders/{order_id}",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "params_schema": {
+          "order_id": {
+            "type": "string",
+            "description": "Order identifier",
+            "required": true
+          }
+        }
+      }
+    },
+    {
+      "filename": "list_customer_orders.json",
+      "config": {
+        "name": "list_customer_orders",
+        "description": "Get a list of all orders for the authenticated customer with filtering and pagination options.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/customers/me/orders",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 30,
+        "params_schema": {
+          "status": {
+            "type": "string",
+            "description": "Filter by order status (pending, processing, shipped, delivered, cancelled)",
+            "required": false
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of orders to return",
+            "required": false
+          },
+          "page": {
+            "type": "integer",
+            "description": "Page number for pagination",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "create_return.json",
+      "config": {
+        "name": "create_return_request",
+        "description": "Create a return request for an order. Customer can specify which items to return and the reason for return.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/returns",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 30,
+        "body_schema": {
+          "order_id": {
+            "type": "string",
+            "description": "Order to create return for",
+            "required": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "Array of items to return with item_id and quantity",
+            "required": true
+          },
+          "reason": {
+            "type": "string",
+            "description": "Reason for return",
+            "required": true
+          },
+          "customer_comments": {
+            "type": "string",
+            "description": "Additional comments from customer",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "get_customer_profile.json",
+      "config": {
+        "name": "get_customer_profile",
+        "description": "Retrieve authenticated customer's profile information including saved addresses, payment methods, and preferences.",
+        "method": "GET",
+        "url": "https://api.yourstore.com/v1/customers/me",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20
+      }
+    },
+    {
+      "filename": "get_product_recommendations.json",
+      "config": {
+        "name": "get_product_recommendations",
+        "description": "Get personalized product recommendations based on customer's browsing history, past purchases, and current cart contents.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/recommendations",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 25,
+        "body_schema": {
+          "product_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Products to base recommendations on",
+            "required": false
+          },
+          "category": {
+            "type": "string",
+            "description": "Category to get recommendations from",
+            "required": false
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Number of recommendations to return",
+            "required": false
+          }
+        }
+      }
+    },
+    {
+      "filename": "check_shipping_options.json",
+      "config": {
+        "name": "check_shipping_options",
+        "description": "Get available shipping options and costs for a cart based on destination address.",
+        "method": "POST",
+        "url": "https://api.yourstore.com/v1/shipping/calculate",
+        "auth_required": true,
+        "auth_type": "session_token",
+        "timeout": 20,
+        "body_schema": {
+          "cart_id": {
+            "type": "string",
+            "description": "Shopping cart identifier",
+            "required": true
+          },
+          "destination": {
+            "type": "object",
+            "description": "Destination address (city, state, zip, country)",
+            "required": true
+          }
+        }
+      }
+    }
+  ],
+  "project_structure": {
+    "description": "Updated project structure with session management",
+    "structure": {
+      "cmd/": {
+        "mcp-server/": {
+          "main.go": "Entry point for the MCP server"
+        }
+      },
+      "internal/": {
+        "auth/": {
+          "client.go": "Auth service client",
+          "session.go": "Session management logic",
+          "manager.go": "Session manager with refresh"
+        },
+        "config/": {
+          "loader.go": "Load and parse JSON configurations",
+          "types.go": "Configuration struct definitions"
+        },
+        "server/": {
+          "server.go": "Main MCP server implementation",
+          "handlers.go": "MCP protocol handlers",
+          "executor.go": "API call execution logic",
+          "middleware.go": "Auth middleware"
+        },
+        "tools/": {
+          "generator.go": "Dynamic tool generation from configs",
+          "schema.go": "JSON schema utilities"
+        }
+      },
+      "configs/": {
+        "tools/": {
+          "auth/": {
+            "auth_create_session.json": "Session creation",
+            "auth_refresh_session.json": "Token refresh",
+            "auth_validate_session.json": "Session validation"
+          },
+          "products/": {
+            "product_search.json": "",
+            "product_details.json": ""
+          },
+          "cart/": {
+            "create_cart.json": "",
+            "add_to_cart.json": ""
+          },
+          "orders/": {
+            "create_order.json": "",
+            "get_order_status.json": ""
+          }
+        },
+        "server.yaml": "Server configuration"
+      },
+      "pkg/": {
+        "mcp/": {
+          "types.go": "MCP protocol types",
+          "client.go": "Optional: MCP client for testing"
+        }
+      }
+    }
+  },
+  "mcp_connection_flow": {
+    "description": "How user API key flows through the system",
+    "steps": [
+      "1. User connects to MCP server with their API_KEY (via environment or config)",
+      "2. MCP server calls create_user_session with API_KEY",
+      "3. Auth service validates API_KEY and returns session_token + refresh_token",
+      "4. MCP server stores session in memory/Redis mapped to API_KEY",
+      "5. For each tool call, MCP server gets session_token for that user's API_KEY",
+      "6. MCP server adds 'Authorization: Bearer {session_token}' to microservice calls",
+      "7. Background goroutine refreshes tokens before expiry",
+      "8. If token expired, auto-refresh using refresh_token"
+    ]
+  },
+  "api_requirements_for_backend": {
+    "description": "APIs your backend team needs to implement",
+    "endpoints": [
+      {
+        "endpoint": "POST /v1/auth/session",
+        "purpose": "Create session from API key",
+        "request": {
+          "api_key": "string",
+          "client_id": "string"
+        },
+        "response": {
+          "session_token": "string (JWT or opaque token)",
+          "refresh_token": "string",
+          "expires_in": "integer (seconds, e.g., 3600)",
+          "user_id": "string",
+          "permissions": ["array", "of", "permissions"]
+        }
+      },
+      {
+        "endpoint": "POST /v1/auth/refresh",
+        "purpose": "Refresh expired session",
+        "request": {
+          "refresh_token": "string"
+        },
+        "response": {
+          "session_token": "string",
+          "refresh_token": "string (may be rotated)",
+          "expires_in": "integer"
+        }
+      },
+      {
+        "endpoint": "GET /v1/auth/validate",
+        "purpose": "Check if session is valid",
+        "headers": {
+          "Authorization": "Bearer {session_token}"
+        },
+        "response": {
+          "valid": "boolean",
+          "user_id": "string",
+          "expires_at": "ISO 8601 timestamp",
+          "permissions": ["array"]
+        }
+      },
+      {
+        "endpoint": "POST /v1/auth/logout",
+        "purpose": "Invalidate session",
+        "headers": {
+          "Authorization": "Bearer {session_token}"
+        },
+        "response": {
+          "success": "boolean"
+        }
+      }
+    ],
+    "notes": [
+      "All ecommerce endpoints should accept 'Authorization: Bearer {session_token}' header",
+      "Session tokens should be short-lived (15-60 minutes)",
+      "Refresh tokens should be long-lived (7-30 days)",
+      "Consider implementing token rotation on refresh for security",
+      "User context (user_id, permissions) should be extracted from session_token on backend"
+    ]
+  },
+  "security_considerations": {
+    "api_key_storage": "Store user API_KEY securely in MCP client config (not in tool configs)",
+    "session_storage": "Use in-memory with encryption or Redis with TLS",
+    "token_refresh": "Refresh tokens 5 minutes before expiry to avoid race conditions",
+    "rate_limiting": "Implement per-user rate limits based on API_KEY",
+    "audit_logging": "Log all session creations, refreshes, and API calls",
+    "graceful_degradation": "If refresh fails, notify user to re-authenticate"
+  },
+  "environment_variables": {
+    "MCP_CONFIG_DIR": "./configs/tools",
+    "MCP_SERVER_PORT": "3000",
+    "API_BASE_URL": "https://api.yourstore.com",
+    "AUTH_SERVICE_URL": "https://api.yourstore.com/v1/auth",
+    "MCP_CLIENT_ID": "mcp-server-v1",
+    "SESSION_CACHE_TYPE": "memory",
+    "REDIS_URL": "redis://localhost:6379",
+    "SESSION_REFRESH_BUFFER": "300",
+    "LOG_LEVEL": "info",
+    "ENABLE_CORS": "true"
+  },
+  "user_api_key_configuration": {
+    "description": "How users provide their API key to MCP server",
+    "methods": [
+      {
+        "method": "Environment Variable",
+        "example": "export USER_API_KEY=sk_live_xxxxx"
+      },
+      {
+        "method": "MCP Client Config",
+        "example": "~/.config/mcp/config.json with apiKey field"
+      },
+      {
+        "method": "CLI Parameter",
+        "example": "./mcp-server --api-key=sk_live_xxxxx"
+      }
+    ],
+    "recommended": "MCP Client Config for Claude Desktop integration"
+  },
+  "next_steps": [
+    "1. Have backend team implement the 4 auth endpoints",
+    "2. Create session management module in Go (internal/auth/)",
+    "3. Implement SessionManager with periodic refresh goroutine",
+    "4. Add middleware to inject session_token into tool calls",
+    "5. Update tool configs with auth_type: session_token",
+    "6. Test session creation, refresh, and expiry flows",
+    "7. Add monitoring for session metrics",
+    "8. Document API_KEY setup for end users"
+  ],
+  "useful_go_packages": {
+    "mcp": "github.com/mark3labs/mcp-go",
+    "jwt": "github.com/golang-jwt/jwt/v5 (if using JWT tokens)",
+    "redis": "github.com/redis/go-redis/v9 (if using Redis for sessions)",
+    "http": "net/http (standard library)",
+    "context": "context (for cancellation)",
+    "sync": "sync (for concurrent session map)",
+    "time": "time (for expiry handling)"
+  }
+}
